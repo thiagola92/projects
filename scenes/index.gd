@@ -49,10 +49,13 @@ func _on_timeline_dir_selected(directory: String) -> void:
 		# Exporting to web add ".remap" to files.
 		filename = filename.trim_suffix(".remap")
 		
-		var filepath := directory.path_join(filename)
-		var project := load(filepath) as Project
+		if filename.ends_with(".tres"):
+			var filepath := directory.path_join(filename)
+			var project := load(filepath) as Project
 		
-		projects.append(project)
+			_write_markdown(filepath, project)
+		
+			projects.append(project)
 	
 	_adjust_selection()
 
@@ -102,3 +105,28 @@ func _on_next_pressed() -> void:
 	current_project += 1
 	
 	_adjust_selection()
+
+
+func _write_markdown(filepath: String, project: Project) -> void:
+	var mdpath := filepath.replace(".tres", ".md")
+	var mdfile := FileAccess.open(mdpath, FileAccess.WRITE)
+	var regex := RegEx.create_from_string(r'\[url=(.*?)\](.*?)\[/url\]')
+	var description := project.description
+	description = regex.sub(description, "[$2]($1)", true)
+	description = description.replace("[b]", "**")
+	description = description.replace("[/b]", "**")
+	
+	print(description)
+	
+	mdfile.store_string("# %s" % project.title)
+	mdfile.store_string("\n")
+	mdfile.store_string("%s" % description)
+	mdfile.store_string("\n\n")
+	mdfile.store_string("## Links\n")
+	
+	for l: String in [project.github_url, project.itchio_url, project.pypi_url, project.youtube_url]:
+		if not l.is_empty():
+			mdfile.store_string("- %s" % l)
+			mdfile.store_string("\n")
+	
+	mdfile.close()
